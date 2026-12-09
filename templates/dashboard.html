@@ -1,0 +1,61 @@
+{% extends "dashboard_base.html" %}
+{% block dashboard_content %}
+<section class="dashboard-welcome">
+  <div>
+    <p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> A clearer view of your files</p>
+    <h2>Good to see you, <em>{{ current_user.full_name.split()[0] }}.</em></h2>
+    <p>Your documents, gathered in one thoughtful place.</p>
+  </div>
+  <a class="button button-gold" href="{{ url_for('documents.create') }}">＋ Add a document <span aria-hidden="true">→</span></a>
+</section>
+
+<section class="stat-grid" aria-label="Document overview">
+  <article class="stat-card stat-card-primary"><span class="stat-label">TOTAL DOCUMENTS</span><strong>{{ stats.total_documents }}</strong><span class="stat-foot">in your workspace</span><span class="stat-mark" aria-hidden="true">▤</span></article>
+  <article class="stat-card"><span class="stat-label">PROCESSED</span><strong>{{ stats.processed_documents }}</strong><span class="stat-foot">ready to search</span><span class="stat-mark" aria-hidden="true">✳</span></article>
+  <article class="stat-card"><span class="stat-label">CATEGORIES</span><strong>{{ stats.category_count }}</strong><span class="stat-foot">used so far</span><span class="stat-mark" aria-hidden="true">▦</span></article>
+  <article class="stat-card"><span class="stat-label">EXPIRING SOON</span><strong>{{ stats.expiring_soon }}</strong><span class="stat-foot">within 30 days</span><span class="stat-mark" aria-hidden="true">◷</span></article>
+</section>
+
+<section class="dashboard-section">
+  <div class="section-title-row"><div><p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> Recently added</p><h2>Recent documents</h2></div><a class="text-link" href="{{ url_for('documents.index') }}">View all <span aria-hidden="true">→</span></a></div>
+  {% if recent_documents %}
+    <div class="table-wrap">
+      <table class="document-table">
+        <thead><tr><th>DOCUMENT</th><th>CATEGORY</th><th>ADDED</th><th>EXPIRY</th><th>STATUS</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+          {% for document in recent_documents %}
+            <tr>
+              <td><a class="table-document-name" href="{{ url_for('documents.detail', document_id=document.id) }}"><span class="file-mark">▤</span>{{ document.original_filename }}</a></td>
+              <td>{{ document.category }}</td>
+              <td>{{ document.upload_date.strftime('%b %d, %Y') if document.upload_date else '—' }}</td>
+              <td>{{ document.expiry_date.strftime('%b %d, %Y') if document.expiry_date else '—' }}</td>
+              <td><span class="status-pill status-{{ document.processing_status|replace('_', '-') }}">{{ document.processing_status|replace('_', ' ')|title }}</span></td>
+              <td><a class="row-action" href="{{ url_for('documents.detail', document_id=document.id) }}">View <span aria-hidden="true">↗</span></a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state"><span class="empty-symbol" aria-hidden="true">▤</span><h3>Your document shelf is ready.</h3><p>Add a record or upload a file to start organizing your workspace.</p><a class="button button-gold" href="{{ url_for('documents.create') }}">Add your first document <span aria-hidden="true">→</span></a></div>
+  {% endif %}
+</section>
+
+<section class="dashboard-section category-section">
+  <div class="section-title-row"><div><p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> Find your way</p><h2>Browse categories</h2></div><a class="text-link" href="{{ url_for('documents.categories') }}">All categories <span aria-hidden="true">→</span></a></div>
+  <div class="category-grid category-grid-compact">
+    {% for row in category_rows %}
+      <a class="category-card" href="{{ url_for('documents.index', category=row.category) }}"><span class="category-icon" aria-hidden="true">▤</span><span class="category-name">{{ row.category }}</span><span class="category-count">{{ row.document_count }} <small>files</small></span></a>
+    {% else %}
+      <p class="muted-copy">Your category overview will appear when you add a document.</p>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="quick-actions" aria-label="Quick actions">
+  <div><p class="eyebrow"><span class="eyebrow-line"></span> Make a little progress</p><h2>What would you like to do?</h2></div>
+  <a href="{{ url_for('documents.create') }}"><span>＋</span><strong>Add document record</strong><small>Keep a document's details close</small><span class="quick-arrow">↗</span></a>
+  <a href="{{ url_for('documents.index') }}"><span>⌕</span><strong>Find a document</strong><small>Browse your personal archive</small><span class="quick-arrow">↗</span></a>
+  <a href="{{ url_for('documents.categories') }}"><span>▦</span><strong>Browse categories</strong><small>See your collection by type</small><span class="quick-arrow">↗</span></a>
+</section>
+{% endblock %}

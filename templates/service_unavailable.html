@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Service temporarily unavailable · DOCUVISION{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<main class="auth-layout" id="main-content">
+  <section class="auth-story">
+    <a class="brand auth-brand" href="{{ url_for('landing') }}"><span class="brand-mark" aria-hidden="true">DV</span><span class="brand-word">DOCU<span>VISION</span></span></a>
+    <div class="auth-story-copy"><p class="eyebrow"><span class="eyebrow-line"></span> A brief pause</p><h1>Your workspace<br>will be <em>back soon.</em></h1><p>The document service is temporarily unavailable.</p></div>
+    <a class="auth-back-link" href="{{ url_for('landing') }}">← Back to Docuvision</a>
+  </section>
+  <section class="auth-panel"><div class="auth-form-wrap"><p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> Connection needed</p><h2>Service unavailable</h2><p class="auth-subtitle">Check <code>DATABASE_PATH</code>, the local database file, and document-storage settings, then try again.</p><a class="button button-gold auth-submit auth-link-button" href="{{ url_for('landing') }}">Return to home <span aria-hidden="true">→</span></a><a class="button auth-submit auth-link-button auth-secondary-link" href="{{ url_for('auth.register') }}">Sign up <span aria-hidden="true">→</span></a></div></section>
+</main>
+{% endblock %}

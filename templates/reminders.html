@@ -1,0 +1,29 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Expiry reminders · DOCUVISION{% endblock %}
+{% block dashboard_content %}
+<section class="page-intro-row">
+  <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> Stay one step ahead</p><h2>Expiry reminders</h2><p>In-app reminders for important dates in your document archive.</p></div>
+  <a class="button button-gold" href="{{ url_for('documents.index') }}">View documents <span aria-hidden="true">→</span></a>
+</section>
+{% if reminders %}
+  <section class="reminder-list" aria-label="Upcoming and due reminders">
+    {% for reminder in reminders %}
+      {% set notify_date = reminder.snoozed_until or reminder.reminder_date %}
+      <article class="reminder-card {{ 'reminder-due' if notify_date <= today else '' }}">
+        <div class="reminder-mark" aria-hidden="true">◷</div>
+        <div class="reminder-copy">
+          <span class="reminder-kind">{{ 'Expired' if reminder.reminder_type == 'expired' else reminder.reminder_type|replace('_', ' ')|title }}</span>
+          <h3><a href="{{ url_for('documents.detail', document_id=reminder.document_id) }}">{{ reminder.original_filename }}</a></h3>
+          <p>Reminder on {{ notify_date.strftime('%b %d, %Y') }} · Expires {{ reminder.expiry_date.strftime('%b %d, %Y') }}</p>
+        </div>
+        <div class="reminder-actions">
+          <form method="post" action="{{ url_for('reminders.snooze', reminder_id=reminder.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-quiet" type="submit">Snooze 1 day</button></form>
+          <form method="post" action="{{ url_for('reminders.dismiss', reminder_id=reminder.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-link" type="submit">Dismiss</button></form>
+        </div>
+      </article>
+    {% endfor %}
+  </section>
+{% else %}
+  <div class="empty-state"><span class="empty-symbol" aria-hidden="true">◷</span><h3>No upcoming expiry reminders.</h3><p>Set an expiry date on a document to receive in-app reminders 30, 7, and 1 day before it expires.</p><a class="button button-dark" href="{{ url_for('documents.index') }}">Browse documents</a></div>
+{% endif %}
+{% endblock %}

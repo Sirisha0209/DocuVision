@@ -1,0 +1,89 @@
+{% extends "dashboard_base.html" %}
+{% block body_class %}workspace-page profile-page{% endblock %}
+{% block styles %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}">
+{% endblock %}
+{% block dashboard_content %}
+<section class="profile-page-heading">
+  <div>
+    <p class="profile-eyebrow"><span></span> ACCOUNT MANAGEMENT / PROFILE</p>
+    <h2>Profile identity</h2>
+    <p>Manage the details connected to your private Docuvision workspace.</p>
+  </div>
+  <div class="profile-secure-label"><span aria-hidden="true">◈</span> PRIVATE WORKSPACE</div>
+</section>
+<div class="profile-dashboard">
+  <section class="profile-identity-card" aria-label="Your profile identity">
+    <div class="profile-identity-cover">
+      <p class="profile-live-label"><span></span> ACCOUNT HOLDER</p>
+      <div class="profile-avatar-wrap">
+        <span class="profile-avatar-large">{{ current_user.full_name[0]|upper }}</span>
+        <span class="profile-avatar-lock" aria-label="Private account">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="5.5" y="10" width="13" height="10" rx="2.5" fill="currentColor"/><circle cx="12" cy="15" r="1.2" fill="#300008"/></svg>
+        </span>
+      </div>
+      <span class="profile-orbit profile-orbit-one"></span>
+      <span class="profile-orbit profile-orbit-two"></span>
+    </div>
+    <div class="profile-identity-copy">
+      <p class="profile-data-label">DOCUVISION MEMBER</p>
+      <h3>{{ current_user.full_name }}</h3>
+      <p class="profile-identity-email">{{ current_user.email }}</p>
+      <div class="profile-badges"><span>PERSONAL</span><span>PRIVATE</span></div>
+    </div>
+    <div class="profile-identity-footer">
+      <span>PROFILE STATUS</span>
+      <strong><i></i> Personal workspace</strong>
+    </div>
+  </section>
+  <div class="profile-content-column">
+    <section class="profile-details-card" aria-labelledby="profile-details-title">
+      <div class="profile-details-heading">
+        <span class="profile-fingerprint" aria-hidden="true">◎</span>
+        <div>
+          <p class="profile-data-label">IDENTITY / PROFILE</p>
+          <h3 id="profile-details-title">Identification bio-data</h3>
+        </div>
+        <span class="profile-edit-tag">EDITABLE</span>
+      </div>
+      <form method="post" class="profile-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="profile-field">
+          <span>Full name</span>
+          <input type="text" name="full_name" value="{{ request.form.get('full_name', current_user.full_name) }}" maxlength="120" autocomplete="name" required>
+        </label>
+        <label class="profile-field">
+          <span>Email address</span>
+          <input type="email" value="{{ current_user.email }}" readonly aria-describedby="email-note">
+          <small id="email-note">Email changes are not available in this build.</small>
+        </label>
+        <div class="profile-form-footer">
+          <p>Your profile is visible only within your account.</p>
+          <button class="button button-gold" type="submit">Save profile <span aria-hidden="true">→</span></button>
+        </div>
+      </form>
+    </section>
+    <section class="profile-feature-grid" aria-label="Workspace features">
+      <article class="profile-feature-card profile-feature-access">
+        <span class="profile-feature-icon" aria-hidden="true">◈</span>
+        <p>ACCESS</p>
+        <h3>Private by design</h3>
+        <span class="profile-feature-note">Your account, your workspace</span>
+      </article>
+      <article class="profile-feature-card profile-feature-archive">
+        <span class="profile-feature-icon" aria-hidden="true">▤</span>
+        <p>ARCHIVE</p>
+        <h3>Documents in one place</h3>
+        <span class="profile-feature-note">Organized and easy to find</span>
+      </article>
+      <article class="profile-feature-card profile-feature-assistant">
+        <span class="profile-feature-icon" aria-hidden="true">✳</span>
+        <p>ASSISTANT</p>
+        <h3>Answers with context</h3>
+        <span class="profile-feature-note">Grounded in selected files</span>
+      </article>
+    </section>
+  </div>
+</div>
+{% endblock %}

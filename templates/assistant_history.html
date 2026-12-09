@@ -1,0 +1,42 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Assistant history · DOCUVISION{% endblock %}
+{% block styles %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/assistant.css') }}">
+{% endblock %}
+{% block dashboard_content %}
+<section class="page-intro-row">
+  <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> Your private archive</p><h2>Assistant history</h2><p>Open a saved document conversation or start a new one.</p></div>
+</section>
+<div class="assistant-history-toolbar">
+  <nav class="assistant-tabs" aria-label="Assistant pages">
+    <a href="{{ url_for('assistant.index') }}">Chat</a>
+    <a class="is-active" href="{{ url_for('assistant.history') }}" aria-current="page">History</a>
+  </nav>
+  <form method="post" action="{{ url_for('assistant.new_chat') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="button button-dark" type="submit">New chat</button>
+  </form>
+</div>
+{% if chats %}
+  <ul class="assistant-history-list">
+    {% for chat in chats %}
+      <li>
+        <a href="{{ url_for('assistant.open_chat', chat_id=chat.id) }}">
+          <span class="assistant-history-title">{{ chat.title }}</span>
+          <span class="assistant-history-meta">
+            {{ chat.document_name or "Document unavailable" }} ·
+            {{ chat.turn_count }} {% if chat.turn_count == 1 %}question{% else %}questions{% endif %}
+          </span>
+          <time datetime="{{ chat.updated_at.isoformat() }}">{{ chat.updated_at.strftime("%b %d, %Y · %I:%M %p") }}</time>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="assistant-history-empty">
+    <h3>No saved chats yet</h3>
+    <p>Your conversations will appear here after you ask a question about a document.</p>
+  </div>
+{% endif %}
+{% endblock %}

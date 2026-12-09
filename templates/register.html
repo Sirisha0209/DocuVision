@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Create account · DOCUVISION{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<main class="auth-layout auth-layout-register" id="main-content">
+  <section class="auth-story">
+    <a class="brand auth-brand" href="{{ url_for('landing') }}" aria-label="Docuvision home">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none"><path d="M8 5.5h13l7 7V30H8V5.5Z" stroke="currentColor" stroke-width="1.7"/><path d="M21 5.5v7h7M12.5 18h11M12.5 22h11M12.5 26h7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="27.5" cy="27.5" r="4.5" fill="#F5C542" stroke="#5A010E" stroke-width="1.4"/></svg></span>
+      <span class="brand-word">DOCU<span>VISION</span></span>
+    </a>
+    <div class="auth-story-copy">
+      <p class="eyebrow"><span class="eyebrow-line"></span> A clearer way forward</p>
+      <h1>Make room<br>for <em>what matters.</em></h1>
+      <p>One thoughtful home for the documents that make up your life.</p>
+      <div class="auth-orbit" aria-hidden="true"><span>DV</span></div>
+    </div>
+    <a class="auth-back-link" href="{{ url_for('landing') }}">← Back to Docuvision</a>
+  </section>
+
+  <section class="auth-panel" aria-labelledby="auth-title">
+    <div class="auth-form-wrap">
+      <p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> Start with a little clarity</p>
+      <h2 id="auth-title">Create your account</h2>
+      <p class="auth-subtitle">Set up your private document workspace.</p>
+      <form method="post" action="{{ url_for('auth.register') }}" class="auth-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-field">
+          <span>Full name</span>
+          <input type="text" name="full_name" autocomplete="name" maxlength="120" placeholder="Your name" value="{{ request.form.get('full_name', '') }}" required>
+        </label>
+        <label class="form-field">
+          <span>Email address</span>
+          <input type="email" name="email" autocomplete="email" maxlength="254" placeholder="you@example.com" value="{{ request.form.get('email', '') }}" required>
+        </label>
+        <label class="form-field">
+          <span>Password <small>At least 8 characters</small></span>
+          <span class="password-input">
+            <input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Create a password" required>
+            <button type="button" class="password-toggle" data-password-toggle aria-label="Show password">Show</button>
+          </span>
+        </label>
+        <label class="form-field">
+          <span>Confirm password</span>
+          <input type="password" name="confirm_password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Enter it again" required>
+        </label>
+        <button class="button button-gold auth-submit" type="submit">Create account <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="auth-switch">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+    </div>
+    <p class="auth-legal">Your private workspace. Yours alone.</p>
+  </section>
+</main>
+{% endblock %}

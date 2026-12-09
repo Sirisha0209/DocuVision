@@ -1,0 +1,17 @@
+{% extends "dashboard_base.html" %}
+{% block dashboard_content %}
+<section class="page-intro-row">
+  <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> A place for everything</p><h2>Categories</h2><p>Browse your records by the kind of document they are.</p></div>
+  <a class="button button-gold" href="{{ url_for('documents.create') }}">＋ Add a document <span aria-hidden="true">→</span></a>
+</section>
+<section class="category-grid category-grid-page">
+  {% for category in categories %}
+    <a class="category-card category-card-large" href="{{ url_for('documents.index', category=category.name) }}">
+      <span class="category-icon" aria-hidden="true">▤</span>
+      <span class="category-name">{{ category.name }}</span>
+      <span class="category-count">{{ category.count }} <small>{{ 'record' if category.count == 1 else 'records' }}</small></span>
+      <span class="category-open" aria-hidden="true">↗</span>
+    </a>
+  {% endfor %}
+</section>
+{% endblock %}

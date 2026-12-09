@@ -1,0 +1,18 @@
+{% extends "dashboard_base.html" %}
+{% block dashboard_content %}
+<section class="page-intro-row">
+  <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> The useful details</p><h2>{{ page_heading }}</h2><p>Add document details and optionally attach a PDF or image.</p></div>
+  <a class="text-link" href="{{ url_for('documents.index') }}">← Back to documents</a>
+</section>
+<section class="form-card form-card-premium">
+  <div class="form-card-heading"><span class="form-card-icon" aria-hidden="true">▤</span><div><h3>Document details</h3><p>Uploaded files and extracted text are private to your account.</p></div></div>
+  <form method="post" class="workspace-form" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="form-field"><span>Document name</span><input type="text" name="original_filename" maxlength="255" value="{{ request.form.get('original_filename', document.original_filename if document else '') }}" placeholder="e.g. Passport renewal" required></label>
+    <label class="form-field"><span>Category</span><select name="category" required>{% if not document %}<option value="__auto__" {{ 'selected' if request.form.get('category', '__auto__') == '__auto__' else '' }}>Auto-classify from content</option>{% endif %}{% for category in categories %}<option value="{{ category }}" {{ 'selected' if request.form.get('category', document.category if document else '') == category else '' }}>{{ category }}</option>{% endfor %}</select></label>
+    <label class="form-field"><span>Expiry date <small>Optional</small></span><input type="date" name="expiry_date" value="{{ request.form.get('expiry_date', document.expiry_date.isoformat() if document and document.expiry_date else '') }}"></label>
+    {% if not document %}<label class="form-field"><span>File <small>Optional · PDF, PNG, or JPEG · up to 15 MB</small></span><input type="file" name="document_file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label>{% endif %}
+    <div class="form-actions"><a class="button button-quiet" href="{{ url_for('documents.index') }}">Cancel</a><button class="button button-gold" type="submit">{{ 'Save changes' if document else 'Create record' }} <span aria-hidden="true">→</span></button></div>
+  </form>
+</section>
+{% endblock %}

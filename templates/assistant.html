@@ -1,0 +1,112 @@
+{% extends "dashboard_base.html" %}
+{% block title %}Document assistant · DOCUVISION{% endblock %}
+{% block body_class %}workspace-page assistant-page{% endblock %}
+{% block styles %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/assistant.css') }}">
+{% endblock %}
+{% block dashboard_content %}
+<section class="page-intro-row">
+  <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> Your private archive</p><h2>Document assistant</h2><p>Select one document, then ask questions grounded only in that file's extracted text.</p></div>
+</section>
+<div class="assistant-layout">
+  <div class="assistant-chat-column">
+    <div class="assistant-start-controls">
+      <div class="assistant-file-select">
+        <label for="assistant-document">Choose a document</label>
+        <select id="assistant-document" {% if documents %}required{% else %}disabled{% endif %}>
+          {% if documents %}
+            <option value="" {% if not selected_document_id %}selected{% endif %} disabled>Select a file…</option>
+            {% for document in documents %}
+              <option value="{{ document.id }}" {% if document.id == selected_document_id %}selected{% endif %}>{{ document.original_filename }}</option>
+            {% endfor %}
+          {% else %}
+            <option value="">No readable-text documents</option>
+          {% endif %}
+        </select>
+        {% if not documents %}
+          <p class="assistant-no-documents">Upload a document with readable text to start.</p>
+        {% endif %}
+      </div>
+      <div class="assistant-page-actions">
+        <nav class="assistant-tabs" aria-label="Assistant pages">
+          <a class="is-active" href="{{ url_for('assistant.index') }}" aria-current="page">Chat</a>
+          <a href="{{ url_for('assistant.history') }}">History</a>
+        </nav>
+        <form method="post" action="{{ url_for('assistant.new_chat') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="button button-dark" type="submit">End chat</button>
+        </form>
+      </div>
+    </div>
+    <section class="assistant-panel" aria-label="Document question and answer">
+      <div class="assistant-messages" id="assistant-messages" aria-live="polite">
+        {% for item in history %}
+          <article class="chat-message chat-user"><span class="chat-speaker">You</span><p>{{ item.question }}</p></article>
+          <article class="chat-message chat-assistant"><span class="chat-speaker">DOCUVISION</span><p>{{ item.answer }}</p>{% if item.sources %}<ul class="chat-sources">{% for source in item.sources %}<li><a href="{{ url_for('documents.detail', document_id=source.id) }}">{{ source.name }}</a></li>{% endfor %}</ul>{% endif %}</article>
+        {% else %}
+          <div class="assistant-welcome">
+            <span aria-hidden="true">✳</span>
+            <h3>{% if documents %}What would you like to find?{% else %}Your next clear answer starts here.{% endif %}</h3>
+            <p>{% if documents %}Choose a document above and ask about its dates, names, or details.{% else %}Upload a readable document to start finding dates, names, and important details.{% endif %}</p>
+          </div>
+        {% endfor %}
+      </div>
+      {% if not ai_enabled %}
+        <p class="assistant-setup-note" role="status">Gemini AI is not configured. Add your key to <code>GEMINI_API_KEY</code> in the local <code>.env</code> file, then restart Docuvision. Keep the key private.</p>
+      {% endif %}
+      <form class="assistant-form" id="assistant-form" method="post" action="{{ url_for('assistant.ask') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" id="assistant-document-id" name="document_id">
+        <label class="sr-only" for="assistant-question">Ask about your documents</label>
+        <textarea id="assistant-question" name="question" maxlength="2000" rows="2" placeholder="Ask a question about the selected document…" required {% if not documents %}disabled{% endif %}></textarea>
+        <div class="assistant-controls">
+          <div class="assistant-options">
+            <p class="assistant-privacy">Only the selected file is searched; relevant excerpts go to Gemini.</p>
+            <label class="assistant-mode" for="assistant-response-mode">Answer
+              <select id="assistant-response-mode">
+                <option value="text">Text</option>
+                <option value="voice">Text + voice</option>
+              </select>
+            </label>
+          </div>
+          <div class="assistant-buttons">
+            <button class="voice-button" type="button" id="voice-input" aria-label="Speak your question" disabled>Speak question</button>
+            <button class="button button-gold" type="submit" id="assistant-submit" disabled>Ask <span aria-hidden="true">→</span></button>
+          </div>
+        </div>
+        <p class="assistant-status" id="assistant-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </div>
+  <aside class="assistant-guide" aria-label="What the document assistant can do">
+    <div class="assistant-guide-art" aria-hidden="true">
+      <svg viewBox="0 0 180 140" fill="none">
+        <circle cx="90" cy="70" r="52" fill="rgba(245,197,66,.08)"/>
+        <circle cx="90" cy="70" r="39" stroke="rgba(255,240,220,.16)"/>
+        <path d="M65 34h34l16 16v53H65V34Z" fill="#174632" stroke="#F5C542" stroke-width="2"/>
+        <path d="M99 34v17h16M75 64h30M75 74h30M75 84h21" stroke="#FFF0DC" stroke-width="2" stroke-linecap="round"/>
+        <path d="m126 34 3.5 8.5L138 46l-8.5 3.5L126 58l-3.5-8.5L114 46l8.5-3.5L126 34Z" fill="#F5C542"/>
+        <circle cx="54" cy="91" r="4" fill="#F5C542"/>
+      </svg>
+    </div>
+    <p class="assistant-guide-kicker">A LITTLE MORE CLARITY</p>
+    <h3>Find the details that matter.</h3>
+    <p class="assistant-guide-copy">Ask naturally. Get answers grounded in the document you choose.</p>
+    <ul class="assistant-guide-list">
+      <li><span>01</span><div><strong>Find key facts</strong><small>Dates, names, and amounts</small></div></li>
+      <li><span>02</span><div><strong>Understand details</strong><small>Make complex text clearer</small></div></li>
+      <li><span>03</span><div><strong>Stay connected</strong><small>See which file supports an answer</small></div></li>
+    </ul>
+    {% if not documents %}
+      <a class="button button-gold assistant-guide-action" href="{{ url_for('documents.create') }}">Upload a document <span aria-hidden="true">→</span></a>
+    {% else %}
+      <p class="assistant-guide-footnote">Your files stay private to your workspace.</p>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+{{ super() }}
+<script src="{{ url_for('static', filename='js/assistant.js') }}" defer></script>
+{% endblock %}

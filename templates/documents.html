@@ -1,0 +1,39 @@
+{% extends "dashboard_base.html" %}
+{% block dashboard_content %}
+<section class="page-intro-row">
+  <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> Your personal archive</p><h2>My documents</h2><p>Keep important details organized and easy to find.</p></div>
+  <a class="button button-gold" href="{{ url_for('documents.create') }}">＋ Add a document <span aria-hidden="true">→</span></a>
+</section>
+
+<form class="document-filters" method="get" action="{{ url_for('documents.index') }}">
+  <label class="filter-search"><span aria-hidden="true">⌕</span><span class="sr-only">Search document names</span><input type="search" name="q" value="{{ search }}" placeholder="Search document names"></label>
+  <label class="filter-category"><span class="sr-only">Filter by category</span><select name="category"><option value="">All categories</option>{% for category in categories %}<option value="{{ category }}" {{ 'selected' if selected_category == category else '' }}>{{ category }}</option>{% endfor %}</select></label>
+  <button class="button button-dark" type="submit">Apply filters <span aria-hidden="true">→</span></button>
+  {% if search or selected_category %}<a class="clear-filters" href="{{ url_for('documents.index') }}">Clear</a>{% endif %}
+</form>
+
+<section class="documents-list-section">
+  {% if documents %}
+    <div class="table-wrap">
+      <table class="document-table">
+        <thead><tr><th>DOCUMENT</th><th>CATEGORY</th><th>ADDED</th><th>EXPIRY</th><th>STATUS</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+          {% for document in documents %}
+            <tr>
+              <td><a class="table-document-name" href="{{ url_for('documents.detail', document_id=document.id) }}"><span class="file-mark">▤</span>{{ document.original_filename }}</a></td>
+              <td>{{ document.category }}</td>
+              <td>{{ document.upload_date.strftime('%b %d, %Y') if document.upload_date else '—' }}</td>
+              <td>{{ document.expiry_date.strftime('%b %d, %Y') if document.expiry_date else '—' }}</td>
+              <td><span class="status-pill status-{{ document.processing_status|replace('_', '-') }}">{{ document.processing_status|replace('_', ' ')|title }}</span></td>
+              <td class="table-actions"><a class="row-action" href="{{ url_for('documents.detail', document_id=document.id) }}">View</a><a class="row-action" href="{{ url_for('documents.edit', document_id=document.id) }}">Edit</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="result-count">{{ documents|length }} {{ 'record' if documents|length == 1 else 'records' }} shown</p>
+  {% else %}
+    <div class="empty-state"><span class="empty-symbol" aria-hidden="true">⌕</span><h3>{% if search or selected_category %}No matching documents.{% else %}Your archive is waiting.{% endif %}</h3><p>{% if search or selected_category %}Try a different search or clear the filters.{% else %}Upload a document or create a private metadata record to start your archive.{% endif %}</p>{% if search or selected_category %}<a class="button button-dark" href="{{ url_for('documents.index') }}">Clear filters</a>{% else %}<a class="button button-gold" href="{{ url_for('documents.create') }}">Add a document <span aria-hidden="true">→</span></a>{% endif %}</div>
+  {% endif %}
+</section>
+{% endblock %}

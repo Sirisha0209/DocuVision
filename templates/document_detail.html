@@ -1,0 +1,24 @@
+{% extends "dashboard_base.html" %}
+{% block dashboard_content %}
+<section class="page-intro-row">
+  <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> Document record</p><h2>{{ document.original_filename }}</h2><p>{{ document.category }}</p></div>
+  <div class="detail-actions">{% if document.storage_key %}<a class="button button-dark" href="{{ url_for('documents.download', document_id=document.id) }}">Download file <span aria-hidden="true">↓</span></a>{% endif %}<a class="button button-dark" href="{{ url_for('documents.edit', document_id=document.id) }}">Edit details <span aria-hidden="true">↗</span></a><a class="text-link" href="{{ url_for('documents.index') }}">← All documents</a></div>
+</section>
+<section class="detail-grid">
+  <article class="detail-card detail-overview"><p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> At a glance</p><dl class="detail-list"><div><dt>Category</dt><dd>{{ document.category }}{% if document.category_source == 'automatic' %}<br><small>Auto-classified{% if document.classification_confidence %} · {{ (document.classification_confidence * 100)|round|int }}% confidence{% endif %}</small>{% endif %}</dd></div><div><dt>Added</dt><dd>{{ document.upload_date.strftime('%B %d, %Y') if document.upload_date else '—' }}</dd></div><div><dt>Expiry date</dt><dd>{{ document.expiry_date.strftime('%B %d, %Y') if document.expiry_date else 'Not set' }}</dd></div><div><dt>Status</dt><dd><span class="status-pill status-{{ document.processing_status|replace('_', '-') }}">{{ document.processing_status|replace('_', ' ')|title }}</span></dd></div></dl></article>
+  <article class="detail-card detail-content"><p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> Document content</p>{% if document.extracted_text %}<pre>{{ document.extracted_text }}</pre>{% else %}<div class="content-placeholder"><span aria-hidden="true">◌</span><h3>No extracted text</h3><p>{% if document.storage_key %}No readable text was found in the uploaded file.{% else %}This record does not have an attached file.{% endif %}</p></div>{% endif %}</article>
+</section>
+{% set analysis = document.ai_metadata.get('analysis') if document.ai_metadata else None %}
+{% if document.extracted_text %}
+  <section class="detail-card ai-metadata-card">
+    <div class="section-title-row"><div><p class="eyebrow eyebrow-dark"><span class="eyebrow-line"></span> Gemini AI analysis</p><h2>Document summary</h2></div>
+      {% if ai_enabled %}<form method="post" action="{{ url_for('documents.analyze', document_id=document.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-gold" type="submit">{{ 'Refresh analysis' if analysis else 'Analyze with AI' }} <span aria-hidden="true">→</span></button></form>{% endif %}
+    </div>
+    {% if analysis %}<dl class="detail-list"><div><dt>Document type</dt><dd>{{ analysis.document_type or 'Not identified' }}</dd></div><div><dt>Summary</dt><dd>{{ analysis.summary or 'No summary available.' }}</dd></div>{% if analysis.key_dates %}<div><dt>Dates found</dt><dd>{{ analysis.key_dates|join(', ') }}</dd></div>{% endif %}</dl>{% elif ai_enabled %}<p class="muted-copy">Use Analyze with AI to summarize this document and extract its key dates.</p>{% else %}<p class="muted-copy">Gemini is not configured. Add <code>GEMINI_API_KEY</code> to the local <code>.env</code> file and restart Docuvision to analyze this document.</p>{% endif %}
+  </section>
+{% endif %}
+<form method="post" action="{{ url_for('documents.delete', document_id=document.id) }}" class="delete-form" data-confirm-delete>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button class="text-danger" type="submit">Delete this record</button>
+</form>
+{% endblock %}
