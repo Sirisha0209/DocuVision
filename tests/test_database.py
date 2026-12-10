@@ -2,13 +2,19 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pymupdf
+from PIL import Image
+
 from app import create_app
 from database import PostgresCursor, get_db_connection, initialize_database
 from services.ai_service import answer_document_question, index_document_text
+from services.document_processing import OCRUnavailableError
+from services.document_storage import open_upload
 
 
 class LocalDatabaseIntegrationTests(unittest.TestCase):
@@ -25,6 +31,7 @@ class LocalDatabaseIntegrationTests(unittest.TestCase):
                 "GEMINI_API_KEY": None,
             }
         )
+        self.app.config["UPLOAD_FOLDER"] = str(Path(self.temp_dir.name) / "uploads")
         initialize_database(self.app)
         self.client = self.app.test_client()
 
@@ -105,6 +112,127 @@ class LocalDatabaseIntegrationTests(unittest.TestCase):
                 cursor.execute("SELECT COUNT(*) AS count FROM categories")
                 category_count = cursor.fetchone()["count"]
         self.assertEqual(category_count, 7)
+
+    def test_scanned_document_uses_existing_upload_processing_and_storage(self):
+        response = self.client.post(
+            "/register",
+            data={
+                "full_name": "Ari Example",
+                "email": "ari@example.com",
+                "password": "long-enough-password",
+                "confirm_password": "long-enough-password",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+
+        response = self.client.get("/documents/scan")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Back camera", response.data)
+        self.assertIn(b"Front camera", response.data)
+
+        image = Image.new("RGB", (240, 320), "white")
+        image_bytes = BytesIO()
+        image.save(image_bytes, format="JPEG")
+        image_bytes.seek(0)
+        with patch("routes.documents.extract_text", return_value="Scanned passport text"):
+            response = self.client.post(
+                "/documents/scan",
+                data={
+                    "original_filename": "Scanned passport",
+                    "category": "Identity Documents",
+                    "pages": (image_bytes, "page-1.jpg"),
+                },
+                content_type="multipart/form-data",
+            )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/documents", response.headers["Location"])
+        with self.app.app_context(), get_db_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT d.id, d.storage_key, d.mime_type, d.extracted_text,
+                           d.processing_status, c.name AS category
+                    FROM documents AS d
+                    JOIN categories AS c ON c.id = d.category_id
+                    WHERE d.original_filename = ?
+                    """,
+                    ("Scanned passport",),
+                )
+                document = cursor.fetchone()
+        self.assertEqual(document["category"], "Identity Documents")
+        self.assertEqual(document["mime_type"], "application/pdf")
+        self.assertEqual(document["extracted_text"], "Scanned passport text")
+        self.assertEqual(document["processing_status"], "processed")
+        response = self.client.get(f"/documents/{document['id']}/download")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Scanned_passport.pdf", response.headers["Content-Disposition"])
+        response.close()
+        response = self.client.get("/documents?category=Identity%20Documents")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Scanned passport", response.data)
+        response = self.client.get("/assistant/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Scanned passport", response.data)
+        with self.app.app_context(), open_upload(document["storage_key"]) as stored_file:
+            pdf = pymupdf.open(stream=stored_file.read(), filetype="pdf")
+            try:
+                self.assertEqual(pdf.page_count, 1)
+            finally:
+                pdf.close()
+
+    def test_scanned_pdf_is_saved_without_ocr_and_can_be_reprocessed(self):
+        response = self.client.post(
+            "/register",
+            data={
+                "full_name": "Ari Example",
+                "email": "ocr-retry@example.com",
+                "password": "long-enough-password",
+                "confirm_password": "long-enough-password",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+
+        image = Image.new("RGB", (240, 320), "white")
+        image_bytes = BytesIO()
+        image.save(image_bytes, format="JPEG")
+        image_bytes.seek(0)
+        with patch(
+            "routes.documents.extract_text",
+            side_effect=OCRUnavailableError("Tesseract is unavailable."),
+        ):
+            response = self.client.post(
+                "/documents/scan",
+                data={
+                    "original_filename": "Scanned fallback",
+                    "category": "Medical Documents",
+                    "pages": (image_bytes, "page-1.jpg"),
+                },
+                content_type="multipart/form-data",
+            )
+
+        self.assertEqual(response.status_code, 302)
+        response = self.client.get(response.headers["Location"])
+        self.assertIn(b"Scanned PDF saved under its selected category", response.data)
+        with self.app.app_context(), get_db_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    SELECT id, storage_key, processing_status
+                    FROM documents WHERE original_filename = ?
+                    """,
+                    ("Scanned fallback",),
+                )
+                document = cursor.fetchone()
+        self.assertEqual(document["processing_status"], "no_text_found")
+        with self.app.app_context(), open_upload(document["storage_key"]) as stored_file:
+            self.assertTrue(stored_file.read().startswith(b"%PDF-"))
+
+        with patch("routes.documents.extract_text", return_value="Recovered OCR text"):
+            response = self.client.post(f"/documents/{document['id']}/extract-text")
+        self.assertEqual(response.status_code, 302)
+        response = self.client.get("/assistant/")
+        self.assertIn(b"Scanned fallback", response.data)
 
     def test_local_database_stores_and_retrieves_ai_embeddings(self):
         with self.app.app_context(), get_db_connection() as connection:

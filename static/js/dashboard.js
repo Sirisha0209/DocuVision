@@ -237,27 +237,54 @@ if (searchForm && mobileSearchToggle) {
 }
 
 if (sidebar && sidebarToggle && sidebarScrim) {
+  const shell = document.querySelector(".workspace-shell");
+  const isMobile = () => window.innerWidth <= 760;
+  const syncSidebarToggle = () => {
+    const expanded = isMobile()
+      ? sidebar.classList.contains("is-open")
+      : !shell.classList.contains("is-sidebar-collapsed");
+    sidebarToggle.setAttribute("aria-expanded", String(expanded));
+    sidebarToggle.setAttribute(
+      "aria-label",
+      isMobile()
+        ? expanded
+          ? "Close workspace menu"
+          : "Open workspace menu"
+        : expanded
+          ? "Collapse workspace sidebar"
+          : "Expand workspace sidebar",
+    );
+  };
+
   const closeSidebar = () => {
     sidebar.classList.remove("is-open");
     sidebarScrim.classList.remove("is-open");
-    sidebarToggle.setAttribute("aria-expanded", "false");
-    sidebarToggle.setAttribute("aria-label", "Open workspace menu");
+    syncSidebarToggle();
   };
 
+  syncSidebarToggle();
   sidebarToggle.addEventListener("click", () => {
-    const isOpen = sidebarToggle.getAttribute("aria-expanded") === "true";
-    sidebar.classList.toggle("is-open", !isOpen);
-    sidebarScrim.classList.toggle("is-open", !isOpen);
-    sidebarToggle.setAttribute("aria-expanded", String(!isOpen));
-    sidebarToggle.setAttribute("aria-label", isOpen ? "Open workspace menu" : "Close workspace menu");
+    if (isMobile()) {
+      const isOpen = sidebar.classList.contains("is-open");
+      sidebar.classList.toggle("is-open", !isOpen);
+      sidebarScrim.classList.toggle("is-open", !isOpen);
+    } else {
+      shell.classList.toggle("is-sidebar-collapsed");
+    }
+    syncSidebarToggle();
   });
 
   sidebarScrim.addEventListener("click", closeSidebar);
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeSidebar();
+    if (event.key === "Escape" && isMobile()) closeSidebar();
   });
   window.addEventListener("resize", () => {
-    if (window.innerWidth > 760) closeSidebar();
+    if (isMobile()) {
+      shell.classList.remove("is-sidebar-collapsed");
+      closeSidebar();
+    } else {
+      closeSidebar();
+    }
   });
 }
 

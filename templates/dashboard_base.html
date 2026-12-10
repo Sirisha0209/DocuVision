@@ -13,12 +13,13 @@
     </a>
     <p class="sidebar-label">YOUR WORKSPACE</p>
     <nav class="sidebar-nav" aria-label="Workspace navigation">
-      <a class="sidebar-link {{ 'is-active' if request.endpoint == 'dashboard.index' else '' }}" href="{{ url_for('dashboard.index') }}"><span class="sidebar-icon">⌂</span>Dashboard</a>
-      <a class="sidebar-link {{ 'is-active' if request.endpoint in ('documents.index', 'documents.detail', 'documents.edit') else '' }}" href="{{ url_for('documents.index') }}"><span class="sidebar-icon">▤</span>My documents</a>
-      <a class="sidebar-link {{ 'is-active' if request.endpoint == 'documents.create' else '' }}" href="{{ url_for('documents.create') }}"><span class="sidebar-icon">＋</span>Add a document</a>
-      <a class="sidebar-link {{ 'is-active' if request.endpoint == 'documents.categories' else '' }}" href="{{ url_for('documents.categories') }}"><span class="sidebar-icon">▦</span>Categories</a>
-      <a class="sidebar-link {{ 'is-active' if request.endpoint == 'reminders.index' else '' }}" href="{{ url_for('reminders.index') }}"><span class="sidebar-icon">◷</span>Expiry reminders</a>
-      <a class="sidebar-link {{ 'is-active' if request.endpoint in ('assistant.index', 'assistant.history', 'assistant.open_chat') else '' }}" href="{{ url_for('assistant.index') }}"><span class="sidebar-icon">✳</span>Document assistant</a>
+      <a class="sidebar-link {{ 'is-active' if request.endpoint == 'dashboard.index' else '' }}" href="{{ url_for('dashboard.index') }}" title="Dashboard"><span class="sidebar-icon">⌂</span>Dashboard</a>
+      <a class="sidebar-link {{ 'is-active' if request.endpoint in ('documents.index', 'documents.detail', 'documents.edit') else '' }}" href="{{ url_for('documents.index') }}" title="My documents"><span class="sidebar-icon">▤</span>My documents</a>
+      <a class="sidebar-link {{ 'is-active' if request.endpoint == 'documents.create' else '' }}" href="{{ url_for('documents.create') }}" title="Add a document"><span class="sidebar-icon">＋</span>Add a document</a>
+      <a class="sidebar-link {{ 'is-active' if request.endpoint == 'documents.scan' else '' }}" href="{{ url_for('documents.scan') }}" title="Scan document"><span class="sidebar-icon">▣</span>Scan document</a>
+      <a class="sidebar-link {{ 'is-active' if request.endpoint == 'documents.categories' else '' }}" href="{{ url_for('documents.categories') }}" title="Categories"><span class="sidebar-icon">▦</span>Categories</a>
+      <a class="sidebar-link {{ 'is-active' if request.endpoint == 'reminders.index' else '' }}" href="{{ url_for('reminders.index') }}" title="Expiry reminders"><span class="sidebar-icon">◷</span>Expiry reminders</a>
+      <a class="sidebar-link {{ 'is-active' if request.endpoint in ('assistant.index', 'assistant.history', 'assistant.open_chat') else '' }}" href="{{ url_for('assistant.index') }}" title="Document assistant"><span class="sidebar-icon">✳</span>Document assistant</a>
     </nav>
     <div class="sidebar-bottom">
       <div class="sidebar-note"><span class="sidebar-note-mark">✳</span><p>A little more<br><em>clarity</em>, every day.</p></div>
@@ -33,7 +34,7 @@
 
   <div class="workspace-main">
     <header class="workspace-topbar">
-      <button class="sidebar-toggle" type="button" aria-expanded="false" aria-controls="workspace-sidebar" aria-label="Open workspace menu"><span></span><span></span></button>
+      <button class="sidebar-toggle" type="button" aria-expanded="false" aria-controls="workspace-sidebar" aria-label="Toggle workspace navigation"><span></span><span></span></button>
       <div class="topbar-title"><span>DOCUVISION / WORKSPACE</span><h1>{{ page_heading|default("Workspace") }}</h1></div>
       <form class="workspace-search" id="workspace-search" method="get" action="{{ url_for('documents.index') }}" role="search">
         <label class="sr-only" for="workspace-search-input">Search document names</label>

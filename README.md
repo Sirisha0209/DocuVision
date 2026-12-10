@@ -85,12 +85,14 @@ Open [http://127.0.0.1:5000](http://127.0.0.1:5000). The server binds to localho
 
 - **Accounts and privacy:** Registration, login, password hashing, CSRF protection, secure session settings, and per-user document access.
 - **Document library:** Create metadata-only records or upload PDF, PNG, and JPEG files (15 MB maximum). Files are checked, stored separately, and downloaded only through an authenticated, owner-scoped route.
+- **Camera scanner:** Capture up to 30 pages from a phone camera or desktop webcam, preview and crop or rotate pages, retake pages, and save them as a PDF through the same classification, database, and storage pipeline as uploads. If OCR is unavailable, the PDF is still saved in its selected category; install Tesseract and retry text extraction to make it searchable and available to the assistant.
 - **OCR and search:** Extract selectable PDF text; use Tesseract for scanned PDF pages and image OCR. Extracted text is searchable from the document library. PDFs are limited to 30 pages and images to 40 megapixels.
 - **Automatic classification:** Choose a category manually or use the keyword-based classifier on extracted text. The UI shows the matched category and confidence.
 - **AI document features:** Optional Gemini-generated summaries and metadata, plus a question-and-answer assistant grounded in one document selected by the signed-in user. Conversations are saved per user and available from the assistant's History tab. Gemini text embeddings (1,536 dimensions) are stored in the local database and compared for owner- and document-scoped retrieval. Assistant answers cite the selected filename.
 - **Voice interaction:** Ask by typing or browser speech recognition, then choose text-only or text-plus-spoken answers. Replies also have a Read aloud control. Speech features depend on browser support; typed questions and text replies remain available.
 - **Expiry reminders:** Setting an expiry date schedules in-app reminders 30, 7, and 1 day before expiry and on the expiry date. Overdue documents get an immediate reminder. Reminders can be snoozed one day or dismissed.
 - **Dashboard:** Per-user document statistics, recent documents, category views, and profile settings.
+- **Responsive workspace:** Mobile navigation, collapsible desktop sidebar, and layouts tuned for phones, tablets, and larger screens.
 
 AI features send the relevant question and selected document text to Google Gemini using `GEMINI_API_KEY`. Keep the key in `.env` or your deployment's secret settings; never paste it into chat or commit it. Do not upload documents unless processing by Google is acceptable for your use case. No email or SMS reminders are configured.
 
@@ -107,3 +109,5 @@ The tests use temporary local databases and mocked external services; they do no
 ## Deployment notes
 
 Before hosting, configure Neon URLs, a strong `FLASK_SECRET_KEY`, `SESSION_COOKIE_SECURE=true`, and durable private object storage. Add AI credentials only if enabling AI features. Tesseract must be installed on the host if scanned-document OCR is needed.
+
+The browser scanner uses `getUserMedia`, which browsers allow only on HTTPS origins (localhost is permitted for development). Camera permission must also be granted by each user. Scanned page images are limited to 15 MB total and 30 pages per PDF.

@@ -9,7 +9,15 @@ from constants import DOCUMENT_CATEGORIES
 from database import DATABASE_ERRORS, get_db_connection
 from services.classification_service import classify_document
 from services.ai_service import AIServiceError, generate_document_metadata
-from services.document_processing import DocumentProcessingError, extract_text, validate_upload
+from services.document_processing import (
+    DocumentProcessingError,
+    MAX_UPLOAD_BYTES,
+    OCRUnavailableError,
+    MAX_PDF_PAGES,
+    create_pdf_from_images,
+    extract_text,
+    validate_upload,
+)
 from services.document_storage import (
     FileStorageUnavailableError,
     delete_upload,
@@ -129,109 +137,178 @@ def create():
         if document_data:
             name, category, expiry_date = document_data
             uploaded_file = request.files.get("document_file")
-            content = None
-            storage_key = None
-            file_type = None
-            extracted_text = None
-            status = "metadata_only"
-
             if uploaded_file and uploaded_file.filename:
                 try:
                     content = uploaded_file.stream.read(15 * 1024 * 1024 + 1)
-                    safe_name, extension = validate_upload(uploaded_file.filename, content)
-                    extracted_text = extract_text(extension, content)
                 except DocumentProcessingError as error:
                     flash(str(error), "error")
                     return _render_document_form(None, "Add a document record")
-
-                name = request.form.get("original_filename", "").strip() or safe_name
-                if len(name) > 255:
-                    flash("Enter a document name (up to 255 characters).", "error")
-                    return _render_document_form(None, "Add a document record")
-
-                file_type = {
-                    ".pdf": "application/pdf",
-                    ".png": "image/png",
-                    ".jpg": "image/jpeg",
-                    ".jpeg": "image/jpeg",
-                }[extension]
-                status = "processed" if extracted_text else "no_text_found"
-
-            category_source = "manual"
-            classification_confidence = None
-            metadata = {}
-            if category == "__auto__":
-                category, classification_confidence, classification = classify_document(extracted_text or "")
-                category_source = "automatic"
-                metadata["classification"] = classification
-
-            with get_db_connection() as connection:
-                with connection.cursor() as cursor:
-                    cursor.execute("SELECT id FROM categories WHERE name = ?", (category,))
-                    category_row = cursor.fetchone()
-            if category_row is None:
-                raise RuntimeError(f"Category {category!r} is missing from the database schema.")
-
-            if content is not None:
-                storage_key = make_storage_key(g.current_user["id"], Path(safe_name).suffix.lower())
-                try:
-                    save_upload(storage_key, content, file_type)
-                except FileStorageUnavailableError as error:
-                    flash(str(error), "error")
-                    return _render_document_form(None, "Add a document record")
-
-            try:
-                with get_db_connection() as connection:
-                    with connection.cursor() as cursor:
-                        cursor.execute(
-                            """
-                            INSERT INTO documents
-                                (user_id, category_id, category_source, original_filename,
-                                 storage_key, mime_type, extracted_text, ai_metadata,
-                                 classification_confidence, expiry_date, processing_status)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
-                            """,
-                            (
-                                g.current_user["id"],
-                                category_row["id"],
-                                category_source,
-                                name,
-                                storage_key,
-                                file_type,
-                                extracted_text,
-                                json.dumps(metadata),
-                                classification_confidence,
-                                expiry_date,
-                                status,
-                            ),
-                        )
-                        schedule_document_reminders(
-                            cursor,
-                            g.current_user["id"],
-                            cursor.fetchone()["id"],
-                            expiry_date,
-                        )
-                    connection.commit()
-            except DATABASE_ERRORS:
-                if storage_key:
-                    try:
-                        delete_upload(storage_key)
-                    except (FileStorageUnavailableError, OSError):
-                        current_app.logger.exception("Failed to clean up an upload after a database error.")
-                raise
-
-            if storage_key:
-                flash(
-                    "Document uploaded and text extracted."
-                    if extracted_text
-                    else "Document uploaded, but no readable text was found.",
-                    "success" if extracted_text else "error",
+                response = _save_document_upload(
+                    name,
+                    category,
+                    expiry_date,
+                    uploaded_file.filename,
+                    content,
                 )
             else:
-                flash("Document record created.", "success")
-            return redirect(url_for("documents.index"))
+                response = _save_document_upload(name, category, expiry_date, None, None)
+            if response is not None:
+                return response
 
     return _render_document_form(None, "Add a document record")
+
+
+@documents_bp.route("/documents/scan", methods=("GET", "POST"))
+@login_required
+def scan():
+    if request.method == "GET":
+        return render_template("document_scanner.html", categories=DOCUMENT_CATEGORIES)
+
+    document_data = _validate_document_form()
+    if document_data is None:
+        return redirect(url_for("documents.scan"))
+    name, category, expiry_date = document_data
+
+    pages = request.files.getlist("pages")
+    if len(pages) > MAX_PDF_PAGES:
+        flash(f"Scanned documents must contain {MAX_PDF_PAGES} pages or fewer.", "error")
+        return redirect(url_for("documents.scan"))
+    try:
+        page_contents = [page.stream.read() for page in pages]
+        content = create_pdf_from_images(page_contents)
+    except DocumentProcessingError as error:
+        flash(str(error), "error")
+        return redirect(url_for("documents.scan"))
+
+    response = _save_document_upload(
+        name,
+        category,
+        expiry_date,
+        "scanned-document.pdf",
+        content,
+        allow_ocr_unavailable=True,
+    )
+    return response or redirect(url_for("documents.scan"))
+
+
+def _save_document_upload(name, category, expiry_date, filename, content, allow_ocr_unavailable=False):
+    safe_name = None
+    extension = None
+    extracted_text = None
+    ocr_unavailable = False
+    if content is not None:
+        try:
+            safe_name, extension = validate_upload(filename, content)
+            extracted_text = extract_text(extension, content)
+        except OCRUnavailableError as error:
+            if not allow_ocr_unavailable:
+                flash(str(error), "error")
+                return None
+            ocr_unavailable = True
+            current_app.logger.warning("OCR is unavailable; saving the scanned PDF without extracted text.")
+        except DocumentProcessingError as error:
+            flash(str(error), "error")
+            return None
+
+    name = name or safe_name
+    if not name or len(name) > 255:
+        flash("Enter a document name (up to 255 characters).", "error")
+        return None
+
+    file_type = (
+        {
+            ".pdf": "application/pdf",
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+        }[extension]
+        if extension
+        else None
+    )
+    if content is None:
+        status = "metadata_only"
+    else:
+        status = "processed" if extracted_text else "no_text_found"
+    category_source = "manual"
+    classification_confidence = None
+    metadata = {}
+    if category == "__auto__":
+        category, classification_confidence, classification = classify_document(extracted_text or "")
+        category_source = "automatic"
+        metadata["classification"] = classification
+
+    with get_db_connection() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT id FROM categories WHERE name = ?", (category,))
+            category_row = cursor.fetchone()
+    if category_row is None:
+        raise RuntimeError(f"Category {category!r} is missing from the database schema.")
+
+    storage_key = None
+    if content is not None:
+        storage_key = make_storage_key(g.current_user["id"], Path(safe_name).suffix.lower())
+        try:
+            save_upload(storage_key, content, file_type)
+        except FileStorageUnavailableError as error:
+            flash(str(error), "error")
+            return None
+
+    try:
+        with get_db_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO documents
+                        (user_id, category_id, category_source, original_filename,
+                         storage_key, mime_type, extracted_text, ai_metadata,
+                         classification_confidence, expiry_date, processing_status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+                    """,
+                    (
+                        g.current_user["id"],
+                        category_row["id"],
+                        category_source,
+                        name,
+                        storage_key,
+                        file_type,
+                        extracted_text,
+                        json.dumps(metadata),
+                        classification_confidence,
+                        expiry_date,
+                        status,
+                    ),
+                )
+                schedule_document_reminders(
+                    cursor,
+                    g.current_user["id"],
+                    cursor.fetchone()["id"],
+                    expiry_date,
+                )
+            connection.commit()
+    except DATABASE_ERRORS:
+        if storage_key:
+            try:
+                delete_upload(storage_key)
+            except (FileStorageUnavailableError, OSError):
+                current_app.logger.exception("Failed to clean up an upload after a database error.")
+        raise
+
+    if ocr_unavailable:
+        flash(
+            "Scanned PDF saved under its selected category, but OCR is unavailable. "
+            "Install Tesseract, then retry text extraction from the document details page.",
+            "warning",
+        )
+    elif content is None:
+        flash("Document record created.", "success")
+    else:
+        flash(
+            "Document uploaded and text extracted."
+            if extracted_text
+            else "Document uploaded, but no readable text was found.",
+            "success" if extracted_text else "error",
+        )
+    return redirect(url_for("documents.index"))
 
 
 def _render_document_form(document, page_heading):
@@ -254,6 +331,53 @@ def detail(document_id):
     )
 
 
+@documents_bp.post("/documents/<int:document_id>/extract-text")
+@login_required
+def retry_text_extraction(document_id):
+    document = _document_or_404(document_id)
+    if not document["storage_key"]:
+        abort(404)
+
+    extension_by_mime = {
+        "application/pdf": ".pdf",
+        "image/png": ".png",
+        "image/jpeg": ".jpg",
+    }
+    extension = extension_by_mime.get(document["mime_type"])
+    if extension is None:
+        abort(404)
+
+    try:
+        with open_upload(document["storage_key"]) as stored_file:
+            content = stored_file.read(MAX_UPLOAD_BYTES + 1)
+        _, extension = validate_upload(f"document{extension}", content)
+        extracted_text = extract_text(extension, content)
+    except FileNotFoundError:
+        abort(404)
+    except DocumentProcessingError as error:
+        flash(str(error), "error")
+        return redirect(url_for("documents.detail", document_id=document_id))
+
+    status = "processed" if extracted_text else "no_text_found"
+    with get_db_connection() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                UPDATE documents
+                SET extracted_text = ?, processing_status = ?
+                WHERE id = ? AND user_id = ?
+                """,
+                (extracted_text, status, document_id, g.current_user["id"]),
+            )
+        connection.commit()
+
+    if extracted_text:
+        flash("Text extracted. This document is ready for search and assistant questions.", "success")
+    else:
+        flash("No readable text was found in this document.", "error")
+    return redirect(url_for("documents.detail", document_id=document_id))
+
+
 @documents_bp.get("/documents/<int:document_id>/download")
 @login_required
 def download(document_id):
@@ -264,10 +388,20 @@ def download(document_id):
         file_stream = open_upload(document["storage_key"])
     except FileNotFoundError:
         abort(404)
+    download_name = secure_filename(document["original_filename"]) or "document"
+    expected_suffixes = {
+        "application/pdf": (".pdf",),
+        "image/png": (".png",),
+        "image/jpeg": (".jpg", ".jpeg"),
+    }
+    suffixes = expected_suffixes.get(document["mime_type"])
+    if suffixes and Path(download_name).suffix.lower() not in suffixes:
+        stem = Path(download_name).stem if Path(download_name).suffix else download_name
+        download_name = f"{stem}{suffixes[0].lower()}"
     return send_file(
         file_stream,
         as_attachment=True,
-        download_name=secure_filename(document["original_filename"]) or "document",
+        download_name=download_name,
         mimetype=document["mime_type"] or "application/octet-stream",
     )
 

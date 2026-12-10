@@ -1,3 +1,4 @@
+from io import BytesIO
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,11 +7,36 @@ import pymupdf
 from flask import Flask
 from PIL import Image
 
-from services.document_processing import DocumentProcessingError, extract_text, validate_upload
+from services.document_processing import (
+    DocumentProcessingError,
+    create_pdf_from_images,
+    extract_text,
+    validate_upload,
+)
 from services.document_storage import delete_upload, make_storage_key, open_upload, save_upload
 
 
 class DocumentProcessingTests(unittest.TestCase):
+    def test_scanned_pages_are_combined_into_a_valid_pdf(self):
+        pages = []
+        for color, image_format in (("white", "JPEG"), ("gray", "PNG")):
+            image = Image.new("RGB", (240, 320), color)
+            content = BytesIO()
+            image.save(content, format=image_format)
+            pages.append(content.getvalue())
+
+        pdf_content = create_pdf_from_images(pages)
+        pdf = pymupdf.open(stream=pdf_content, filetype="pdf")
+        try:
+            self.assertEqual(pdf.page_count, 2)
+            self.assertTrue(pdf[0].get_images())
+        finally:
+            pdf.close()
+
+    def test_scanned_pdf_rejects_too_many_pages_before_building(self):
+        with self.assertRaisesRegex(DocumentProcessingError, "30 pages or fewer"):
+            create_pdf_from_images([b""] * 31)
+
     def test_extracts_text_from_searchable_pdf(self):
         pdf = pymupdf.open()
         page = pdf.new_page()

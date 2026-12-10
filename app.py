@@ -1,7 +1,7 @@
 import os
 from datetime import datetime
 
-from flask import Flask, flash, g, redirect, render_template, session, url_for
+from flask import Flask, flash, g, redirect, render_template, request, session, url_for
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.exceptions import RequestEntityTooLarge
 
@@ -68,6 +68,8 @@ def create_app(test_config=None):
     @app.errorhandler(RequestEntityTooLarge)
     def handle_upload_too_large(error):
         flash("The uploaded file exceeds the 15 MB limit.", "error")
+        if request.endpoint == "documents.scan":
+            return redirect(url_for("documents.scan"))
         return redirect(url_for("documents.create"))
 
     from routes.auth import auth_bp

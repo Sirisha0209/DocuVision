@@ -54,6 +54,42 @@ def validate_upload(filename, content):
     return safe_name, extension
 
 
+def create_pdf_from_images(images):
+    if not images:
+        raise DocumentProcessingError("Capture at least one page before saving.")
+    if len(images) > MAX_PDF_PAGES:
+        raise DocumentProcessingError(f"Scanned documents must contain {MAX_PDF_PAGES} pages or fewer.")
+    if sum(len(content) for content in images) > MAX_UPLOAD_BYTES:
+        raise DocumentProcessingError("Scanned documents must be 15 MB or smaller.")
+
+    pdf = pymupdf.open()
+    try:
+        for index, content in enumerate(images, start=1):
+            try:
+                with Image.open(BytesIO(content)) as image:
+                    width, height = image.size
+                    extension = {
+                        "PNG": ".png",
+                        "JPEG": ".jpg",
+                    }.get(image.format)
+            except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+                raise DocumentProcessingError("A scanned page is invalid or damaged.") from error
+            if extension is None:
+                raise DocumentProcessingError("Scanned pages must be PNG or JPEG images.")
+            validate_upload(f"scan-{index}{extension}", content)
+
+            scale = min(72 / 150, 2000 / max(width, height))
+            page = pdf.new_page(width=width * scale, height=height * scale)
+            page.insert_image(page.rect, stream=content)
+
+        content = pdf.tobytes()
+    finally:
+        pdf.close()
+
+    validate_upload("scanned-document.pdf", content)
+    return content
+
+
 def extract_text(extension, content):
     if has_app_context() and current_app.config.get("TESSERACT_CMD"):
         pytesseract.pytesseract.tesseract_cmd = current_app.config["TESSERACT_CMD"]
